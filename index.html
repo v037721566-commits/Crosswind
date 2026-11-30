@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b323b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="側風計算">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>側風計算器</title>
+<style>
+:root{
+  --bg:#eef0f2; --panel:#ffffff; --ink:#1b2430; --muted:#5d6978; --line:#d3d9e0;
+  --tar:#2b323b; --paint:#f4f1e6; --amber:#d98a00; --ok:#1f8a54; --warn:#c2410c; --arrow:#d98a00;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12171d; --panel:#1b222b; --ink:#e8ecf1; --muted:#97a3b2; --line:#2e3844;
+    --tar:#0c0f13; --paint:#e9e5d3; --amber:#f2a81d; --ok:#4cc38a; --warn:#ff8a55; --arrow:#f2a81d;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12171d; --panel:#1b222b; --ink:#e8ecf1; --muted:#97a3b2; --line:#2e3844;
+  --tar:#0c0f13; --paint:#e9e5d3; --amber:#f2a81d; --ok:#4cc38a; --warn:#ff8a55; --arrow:#f2a81d;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.9rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+input{width:100%;font:inherit;font-size:1.25rem;font-variant-numeric:tabular-nums;padding:10px;
+  background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+input:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+.hint{font-size:.75rem;color:var(--muted);margin-top:2px}
+.scene{margin:16px 0;background:var(--tar);border-radius:10px;padding:8px}
+svg{display:block;width:100%;height:auto}
+.result{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card .k{font-size:.85rem;color:var(--muted)}
+.card .v{font-size:2.2rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.card .u{font-size:1rem;font-weight:400;color:var(--muted)}
+.card .d{font-size:.85rem;margin-top:2px}
+.cross{border-left:5px solid var(--ok)}
+.cross.over{border-left-color:var(--warn)}
+.status{margin-top:12px;font-weight:600}
+.status.over{color:var(--warn)} .status.ok{color:var(--ok)}
+.formula{margin-top:16px;font-size:.85rem;color:var(--muted)}
+.err{color:var(--warn);font-size:.85rem;min-height:1.2em;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>側風計算器</h1>
+  <p class="sub">輸入跑道號碼與風向風速，即時算出側風與逆風／順風分量。</p>
+
+  <div class="panel">
+    <div class="fields">
+      <div><label for="rwy">跑道號碼（01–36）</label>
+        <input id="rwy" type="number" inputmode="numeric" min="1" max="36" value="36"></div>
+      <div><label for="wd">風向（度）</label>
+        <input id="wd" type="number" inputmode="numeric" min="0" max="360" value="40"></div>
+      <div><label for="ws">風速（kt）</label>
+        <input id="ws" type="number" inputmode="decimal" min="0" value="20"></div>
+      <div><label for="gust">陣風（kt，可留空）</label>
+        <input id="gust" type="number" inputmode="decimal" min="0" placeholder="選填"></div>
+      <div style="grid-column:1/-1"><label for="lim">側風限制（kt，可留空）</label>
+        <input id="lim" type="number" inputmode="decimal" min="0" placeholder="例如 15">
+        <div class="hint">填入機型或個人限制後，會標示是否超限。</div></div>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+
+  <div class="scene">
+    <svg viewBox="0 0 300 300" role="img" aria-label="跑道與風向示意圖">
+      <circle cx="150" cy="150" r="128" fill="none" stroke="#5d6978" stroke-width="1" stroke-dasharray="3 5"/>
+      <rect x="122" y="22" width="56" height="256" fill="#3a434f"/>
+      <g stroke="#f4f1e6" stroke-width="3">
+        <line x1="150" y1="36" x2="150" y2="56" stroke-dasharray="0"/>
+        <line x1="150" y1="84" x2="150" y2="104"/><line x1="150" y1="126" x2="150" y2="146"/>
+        <line x1="150" y1="168" x2="150" y2="188"/><line x1="150" y1="210" x2="150" y2="230"/>
+      </g>
+      <text id="rwyLabel" x="150" y="262" text-anchor="middle" font-size="22" font-weight="700" fill="#f4f1e6">36</text>
+      <g id="windArrow">
+        <line x1="150" y1="8" x2="150" y2="92" stroke="var(--arrow)" stroke-width="5" stroke-linecap="round"/>
+        <polygon points="150,112 138,88 162,88" fill="var(--arrow)"/>
+      </g>
+      <text x="150" y="16" text-anchor="middle" font-size="0" fill="none">N</text>
+    </svg>
+  </div>
+
+  <div class="result">
+    <div class="card cross" id="crossCard">
+      <div class="k">側風</div>
+      <div class="v"><span id="cross">–</span> <span class="u">kt</span></div>
+      <div class="d" id="side"></div>
+    </div>
+    <div class="card">
+      <div class="k" id="headK">逆風</div>
+      <div class="v"><span id="head">–</span> <span class="u">kt</span></div>
+      <div class="d" id="angle"></div>
+    </div>
+  </div>
+  <div class="card" id="gustCard" style="margin-top:12px;display:none">
+    <div class="k">陣風時</div>
+    <div class="d" id="gustText" style="font-size:1rem"></div>
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="formula">
+    公式：夾角 θ ＝ 風向 − 跑道方向；側風 ＝ 風速 × sin θ；逆風 ＝ 風速 × cos θ。
+    畫面中跑道方向固定朝上，箭頭表示風吹來的方向。
+  </div>
+</main>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var f1 = function(n){ return (Math.round(n*10)/10).toFixed(1); };
+
+  function calc(){
+    var rwy = parseFloat($('rwy').value), wd = parseFloat($('wd').value),
+        ws = parseFloat($('ws').value), gust = parseFloat($('gust').value),
+        lim = parseFloat($('lim').value);
+    var err = '';
+    if (!(rwy >= 1 && rwy <= 36)) err = '跑道號碼請輸入 01 到 36。';
+    else if (!(wd >= 0 && wd <= 360)) err = '風向請輸入 0 到 360 度。';
+    else if (!(ws >= 0)) err = '風速請輸入 0 以上的數字。';
+    $('err').textContent = err;
+    if (err) return;
+
+    rwy = Math.round(rwy);
+    var heading = rwy * 10;
+    var rel = ((wd - heading + 540) % 360 + 360) % 360 - 180; // -180..180，正值＝風從右側來
+    var rad = rel * Math.PI / 180;
+
+    $('rwyLabel').textContent = (rwy < 10 ? '0' : '') + rwy;
+    $('windArrow').setAttribute('transform', 'rotate(' + rel + ' 150 150)');
+
+    function comps(spd){ return { c: Math.abs(spd*Math.sin(rad)), h: spd*Math.cos(rad) }; }
+    var m = comps(ws);
+    $('cross').textContent = f1(m.c);
+    $('side').textContent = Math.abs(rel) < 0.5 || Math.abs(Math.abs(rel)-180) < 0.5 ? '無側風' : (rel > 0 ? '從右側吹來' : '從左側吹來');
+    $('headK').textContent = m.h >= 0 ? '逆風' : '順風';
+    $('head').textContent = f1(Math.abs(m.h));
+    $('angle').textContent = '夾角 ' + Math.round(Math.abs(rel)) + '°';
+
+    var worst = m.c, g = null;
+    if (gust > 0) {
+      g = comps(gust);
+      worst = Math.max(worst, g.c);
+      $('gustCard').style.display = '';
+      $('gustText').textContent = '側風 ' + f1(g.c) + ' kt，' + (g.h >= 0 ? '逆風 ' : '順風 ') + f1(Math.abs(g.h)) + ' kt';
+    } else {
+      $('gustCard').style.display = 'none';
+    }
+
+    var over = lim > 0 && worst > lim;
+    $('crossCard').classList.toggle('over', over);
+    var st = $('status');
+    if (lim > 0) {
+      st.className = 'status ' + (over ? 'over' : 'ok');
+      st.textContent = over
+        ? '側風 ' + f1(worst) + ' kt 超過限制 ' + f1(lim) + ' kt。'
+        : '側風 ' + f1(worst) + ' kt 在限制 ' + f1(lim) + ' kt 以內。';
+    } else {
+      st.className = 'status'; st.textContent = '';
+    }
+    if (m.h < 0) {
+      st.className = 'status over';
+      st.textContent = (st.textContent ? st.textContent + ' ' : '') + '注意：目前為順風。';
+    }
+  }
+
+  ['rwy','wd','ws','gust','lim'].forEach(function(id){ $(id).addEventListener('input', calc); });
+  calc();
+})();
+</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+</body>
+</html>
