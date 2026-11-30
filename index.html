@@ -55,6 +55,7 @@ svg{display:block;width:100%;height:auto}
 .status{margin-top:12px;font-weight:600}
 .status.over{color:var(--warn)} .status.ok{color:var(--ok)}
 .formula{margin-top:16px;font-size:.85rem;color:var(--muted)}
+.ver{margin-top:12px;font-size:.75rem;color:var(--muted);text-align:center}
 .err{color:var(--warn);font-size:.85rem;min-height:1.2em;margin-top:8px}
 </style>
 </head>
@@ -120,12 +121,13 @@ svg{display:block;width:100%;height:auto}
     公式：夾角 θ ＝ 風向 − 跑道方向；側風 ＝ 風速 × sin θ；逆風 ＝ 風速 × cos θ。
     畫面中跑道方向固定朝上，箭頭表示風吹來的方向。
   </div>
+  <div class="ver" id="ver">版本 v3</div>
 </main>
 
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-  var f1 = function(n){ return (Math.round(n*10)/10).toFixed(1); };
+  var f1 = function(n){ return (Math.round((n + 1e-9) * 10) / 10).toFixed(1); }; // 四捨五入到小數點第一位
 
   function calc(){
     var rwy = parseFloat($('rwy').value), wd = parseFloat($('wd').value),
